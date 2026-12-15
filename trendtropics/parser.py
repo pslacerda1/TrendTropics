@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import unicodedata
+from base64 import b64decode
 from collections import defaultdict
 from dataclasses import dataclass, field
 from logging import getLogger
 from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import textract
 import regex as re
@@ -88,6 +90,15 @@ class Paper:
     
     def __repr__(self):
         return f'<Paper: {self.doi}, {self.pdf_path.name}>'
+
+    @classmethod
+    def from_base64(cls, contents: str) -> Paper:
+        _, encoded = contents.split(',', 1)
+        data = b64decode(encoded)
+        with NamedTemporaryFile(suffix='.pdf') as tmp:
+            tmp.write(data)
+            tmp.flush()
+            return cls.from_pdf(Path(tmp.name))
 
     @classmethod
     def from_pdf(cls, pdf_path: Path) -> Paper:
@@ -205,11 +216,18 @@ class TermStats:
 @dataclass
 class PaperCollection:
 
-    folder: Path
     papers: list[Paper]
+    folder: Path | None
 
     def __repr__(self):
-        return f"<PaperCollection: {self.folder.name}, N={len(self.papers)}>"
+        if self.folder:
+            if str(self.folder.resolve()) == '/':
+                folder = '/'
+            else:
+                folder = '.../' + self.folder.name
+            return f"<PaperCollection: {folder}, N={len(self.papers)}>"
+        else:
+            return f"<PaperCollection: N={len(self.papers)}>"
     
     @classmethod
     def from_folder(cls, folder: Path) -> PaperCollection:
@@ -218,9 +236,13 @@ class PaperCollection:
             paper = Paper.from_pdf(pdf_path)
             paper_list.append(paper)
         return PaperCollection(
-            folder,
-            papers=paper_list
+            papers=paper_list,
+            folder=folder,
         )
+    
+    @classmethod
+    def from_list(cls, paper_list: list[Paper]) -> PaperCollection:
+        cls(papers=paper_list.copy())
     
     def calc_stats(self, terms: list[list[str]]) -> list[TermStats]:
         freq_sum = defaultdict(float)

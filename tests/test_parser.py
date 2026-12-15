@@ -30,6 +30,8 @@ def test_parse_frequencies():
 def test_collect_stats():
     
     papers = PaperCollection.from_folder(TESTS_ROOT)
+    assert repr(papers) == '<PaperCollection: .../tests, N=2>'
+
     (tfc_gerar, tfc_autoreg, tfc_pokemon) = papers.calc_stats([
         ["gerar"],
         ["autorregulação da aprendizagem"],
