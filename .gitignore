@@ -2,4 +2,4 @@ __pycache__/
 .pytest_cache/
 .vscode/
 *.egg-info
-workdir/
+__marimo__

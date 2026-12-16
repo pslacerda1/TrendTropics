@@ -1,34 +1,16 @@
 from __future__ import annotations
 
 import unicodedata
-from base64 import b64decode
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import lru_cache
 from logging import getLogger
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import textract
 import regex as re
 
 from .misc import TrendTropicsException
-
-
-BEFORE_CHATGPT = [
-    ["estereótipo", "estereotipação", "diagnóstico cognitivo", "avaliação diagnóstica", "avaliação cognitiva", "perfil psicológico"],
-    ["conteúdo adaptativo", "conteúdos adaptativos"],
-    ["hipertexto", "hipertextos", "hipermídia", "hipermídias", "HTML"],
-    ["estilo de aprendizagem", ("EA", "estilo de aprendizagem"), ("EA", "estilos de aprendizagem"), "estilos de aprendizagem"],
-    ["detecção de emoção", "detecção de emoções"],
-]
-
-AFTER_CHATGPT = [
-    ["geração", "gerar", "geradas", "gerados", "gerador, geradora"],
-    ["correções automatizadas", "correção automatizada", "correções automáticas", "correção automática"],
-    ["feedback", "feedbacks"],
-    ["mediação", "mediar", "mediador", "mediadores"],
-    ["avaliação", "avaliações"],
-]
 
 
 
@@ -90,15 +72,6 @@ class Paper:
     
     def __repr__(self):
         return f'<Paper: {self.doi}, {self.pdf_path.name}>'
-
-    @classmethod
-    def from_base64(cls, contents: str) -> Paper:
-        _, encoded = contents.split(',', 1)
-        data = b64decode(encoded)
-        with NamedTemporaryFile(suffix='.pdf') as tmp:
-            tmp.write(data)
-            tmp.flush()
-            return cls.from_pdf(Path(tmp.name))
 
     @classmethod
     def from_pdf(cls, pdf_path: Path) -> Paper:
@@ -175,7 +148,6 @@ class Paper:
 
     def calc_frequencies(self, terms: list[list[str]]) -> list[TermFreq]:
         """Calcula frequências a partir de listas de sinônimos (listas de lista)."""
-        
         logger.info(f'Extracting frequencies from {self!r}')
         records = []
         contents = self.contents.lower()
@@ -211,13 +183,14 @@ class TermStats:
 
     def __repr__(self):
         return f'<TermStats: "{self.term}", importance={self.importance:.2e}, popularity={self.popularity:.2e}>'
+    
 
 
 @dataclass
 class PaperCollection:
 
     papers: list[Paper]
-    folder: Path | None
+    folder: Path | None = field(default=None)
 
     def __repr__(self):
         if self.folder:
@@ -239,11 +212,7 @@ class PaperCollection:
             papers=paper_list,
             folder=folder,
         )
-    
-    @classmethod
-    def from_list(cls, paper_list: list[Paper]) -> PaperCollection:
-        cls(papers=paper_list.copy())
-    
+
     def calc_stats(self, terms: list[list[str]]) -> list[TermStats]:
         freq_sum = defaultdict(float)
         nonzero_papers = defaultdict(float)
