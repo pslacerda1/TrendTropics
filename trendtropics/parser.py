@@ -76,20 +76,25 @@ class Paper:
     @classmethod
     def from_pdf(cls, pdf_path: Path) -> Paper:
 
-        logger.info(f"Decoding PDF {pdf_path!s}.")
+        logger.warning(f"Decoding PDF {pdf_path!s}.")
         doc: str = textract.process(pdf_path).decode()
         doc = unicodedata.normalize("NFC", doc)
         
         stop = False
+        doi = None
+        year = None
         all_pages: list[str] = []
         for ix, page in enumerate(doc.split("\n\n\x0c")):
             
             # Pula a primeira página.
             if ix == 0:
-                match = next(RE_FOOTER.finditer(page))
-                doi = match.group(1).strip()
-                year = int(match.group(2).strip())
-                continue
+                try:
+                    match = next(RE_FOOTER.finditer(page))
+                    doi = match.group(1).strip()
+                    year = int(match.group(2).strip())
+                    continue
+                except StopIteration:
+                    continue
             
             # Todas as páginas:
             # Remove cabeçalho e rodapé do congresso, se presentes.
